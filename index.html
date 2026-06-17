@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Ambient Clock</title>
+<style>
+  :root { --fg: #eaeaea; --accent: #4f9dff; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
+    color: var(--fg);
+    background: #101012;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    height: 100vh;
+  }
+  /* Time-of-day gradient that breathes slowly; updated from JS. */
+  #bg {
+    position: fixed; inset: 0; z-index: 0;
+    transition: background 4s linear;
+  }
+  #wrap { position: relative; z-index: 1; text-align: center; width: 100%; }
+  #time {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    font-size: 22vw;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    text-shadow: 0 2px 30px rgba(0,0,0,.5);
+  }
+  #time .sec { font-size: 9vw; opacity: .55; vertical-align: super; margin-left: .2vw; }
+  #date { margin-top: 2.2vh; font-size: 4.2vw; opacity: .82; font-weight: 500; }
+  /* Day-progress bar (fraction of the day elapsed). */
+  #progwrap { margin: 4.5vh auto 0; width: 64%; height: 0.9vh; border-radius: 999px;
+              background: rgba(255,255,255,.12); overflow: hidden; }
+  #prog { height: 100%; width: 0%; background: var(--accent); border-radius: 999px;
+          transition: width 1s linear; }
+</style>
+</head>
+<body>
+  <div id="bg"></div>
+  <div id="wrap">
+    <div id="time">--:--</div>
+    <div id="date"></div>
+    <div id="progwrap"><div id="prog"></div></div>
+  </div>
+<script>
+  const qs = new URLSearchParams(location.search);
+  const tz = qs.get("tz") || undefined;                 // IANA, else local
+  const fmt24 = (qs.get("format") || "24") === "24";
+  const showSec = (qs.get("seconds") || "false") === "true";
+  const showDate = (qs.get("date") || "true") === "true";
+  const color = qs.get("color");
+  const accent = qs.get("accent");
+  if (color) document.documentElement.style.setProperty("--fg", color);
+  if (accent) document.documentElement.style.setProperty("--accent", accent);
+  if (!showDate) document.getElementById("date").style.display = "none";
+
+  const elTime = document.getElementById("time");
+  const elDate = document.getElementById("date");
+  const elProg = document.getElementById("prog");
+  const elBg = document.getElementById("bg");
+
+  function parts(d) {
+    const o = { hour: "2-digit", minute: "2-digit", hour12: !fmt24 };
+    if (tz) o.timeZone = tz;
+    // Build manually so we can style seconds separately.
+    const f = new Intl.DateTimeFormat("en-GB", { ...o, second: showSec ? "2-digit" : undefined });
+    return f.formatToParts(d);
+  }
+
+  // A calm dark gradient keyed to the hour (cool at night, warm at golden hours).
+  function bgFor(hour) {
+    // hue rotates: deep blue (night) -> teal (morning) -> warm (evening)
+    const palettes = [
+      [ 6, "#0a0d1a", "#11162b"],   // pre-dawn
+      [ 9, "#0e1726", "#143047"],   // morning
+      [12, "#101a22", "#15303a"],   // midday
+      [17, "#1a1420", "#2a1d2e"],   // afternoon
+      [20, "#1c1016", "#2a151c"],   // sunset
+      [24, "#0a0b16", "#101126"],   // night
+    ];
+    let a = palettes[0], b = palettes[palettes.length - 1];
+    for (let i = 0; i < palettes.length - 1; i++) {
+      if (hour >= palettes[i][0] && hour < palettes[i + 1][0]) { a = palettes[i]; b = palettes[i + 1]; }
+    }
+    return `radial-gradient(120% 120% at 50% 18%, ${a[1]} 0%, ${a[2]} 55%, #060709 100%)`;
+  }
+
+  function tick() {
+    const now = new Date();
+    const p = parts(now);
+    const get = t => (p.find(x => x.type === t) || {}).value || "";
+    let html = `${get("hour")}:${get("minute")}`;
+    if (showSec) html += `<span class="sec">${get("second")}</span>`;
+    if (!fmt24) {
+      const ap = (p.find(x => x.type === "dayPeriod") || {}).value;
+      if (ap) html += `<span class="sec">${ap}</span>`;
+    }
+    elTime.innerHTML = html;
+
+    if (showDate) {
+      const o = { weekday: "long", day: "numeric", month: "long" };
+      if (tz) o.timeZone = tz;
+      elDate.textContent = new Intl.DateTimeFormat(undefined, o).format(now);
+    }
+
+    // Day progress + background by local-in-tz hour.
+    const hp = new Intl.DateTimeFormat("en-GB",
+        { hour: "2-digit", minute: "2-digit", hour12: false, ...(tz ? { timeZone: tz } : {}) })
+        .formatToParts(now);
+    const H = +(hp.find(x => x.type === "hour").value);
+    const M = +(hp.find(x => x.type === "minute").value);
+    elProg.style.width = (((H * 60 + M) / 1440) * 100).toFixed(2) + "%";
+    elBg.style.background = bgFor(H);
+  }
+
+  tick();
+  setInterval(tick, showSec ? 1000 : 15000);
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "Ambient Clock",
+  "description": "A calm full-bleed clock with a time-of-day gradient and a day-progress bar.",
+  "entry": "index.html",
+  "dwellSec": 30,
+  "aspect": "16:9",
+  "category": "Clock",
+  "author": "GodricTM",
+  "screenshots": ["screenshot.png"],
+  "config": [
+    { "key": "timezone", "type": "text", "label": "Time zone",
+      "help": "IANA name, e.g. Europe/Dublin. Blank = device local." },
+    { "key": "format", "type": "select", "label": "Hour format", "options": ["12", "24"], "default": "24" },
+    { "key": "seconds", "type": "boolean", "label": "Show seconds", "default": "false" },
+    { "key": "showDate", "type": "boolean", "label": "Show date", "default": "true" },
+    { "key": "color", "type": "text", "label": "Text color (hex)", "default": "#eaeaea" },
+    { "key": "accent", "type": "text", "label": "Accent color (hex)", "default": "#4f9dff" }
+  ],
+  "urlParams": {
+    "tz": "{timezone}",
+    "format": "{format}",
+    "seconds": "{seconds}",
+    "date": "{showDate}",
+    "color": "{color}",
+    "accent": "{accent}"
+  },
+  "permissions": []
+}
